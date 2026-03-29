@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ai Là Triệu Phú - KHTN 6</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- CẤU HÌNH MATHJAX ĐỂ SỬA LỖI HIỂN THỊ CÔNG THỨC TRONG DẤU $ -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: {
+                typeset: false
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-pink: #e91e63;
+            --soft-pink: #fce4ec;
+            --bg-light: #fdfbfb;
+            --correct-green: #43a047;
+            --wrong-red: #e53935;
+        }
+
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            margin: 0; padding: 10px;
+            height: 100vh;
+            display: flex; justify-content: center; align-items: center; 
+            color: #333; overflow: hidden;
+            position: relative;
+        }
+
+        /* NỀN CẦU VỒNG CHUYỂN ĐỘNG */
+        .bg-animated {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(45deg, #ff9a9e, #fecfef, #f6d365, #fda085, #a1c4fd, #c2e9fb, #d4fc79, #96e6a1);
+            background-size: 600% 600%;
+            animation: gradientRainbow 16s ease infinite;
+            z-index: -1;
+        }
+
+        @keyframes gradientRainbow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .bubble {
+            position: absolute; border-radius: 50%;
+            background: rgba(255, 255, 255, 0.4);
+            animation: float 15s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(110vh) scale(1); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+        }
+
+        .game-container { 
+            width: 100%; max-width: 1200px; height: 95vh;
+            background: rgba(255, 255, 255, 0.95); 
+            border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 32px; 
+            position: relative; display: flex; flex-direction: column; padding: 25px; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            backdrop-filter: blur(20px);
+        }
+
+        .top-bar { 
+            display: flex; justify-content: space-between; align-items: center; 
+            border-bottom: 2px solid var(--soft-pink); 
+            padding-bottom: 15px; margin-bottom: 20px; flex-shrink: 0;
+        }
+        
+        .main-content { display: flex; flex: 1; gap: 25px; overflow: hidden; min-height: 0; }
+        
+        .question-area { 
+            flex: 3; display: flex; flex-direction: column; 
+            background: white; border-radius: 24px; padding: 40px;
+            justify-content: flex-start; position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.02);
+            border: 1px solid #f0f0f0;
+            overflow-y: auto;
+        }
+        
+        .score-board { 
+            flex: 0.8; min-width: 260px; background: rgba(252, 228, 236, 0.8); 
+            border-radius: 24px; display: flex; flex-direction: column-reverse;
+            font-size: 14px; padding: 15px; overflow-y: auto;
+        }
+
+        .score-item { 
+            padding: 8px 15px; margin: 2px 0; border-radius: 10px; 
+            color: #ad1457; font-weight: 500; 
+            transition: 0.3s; background: rgba(255,255,255,0.6);
+            display: flex; justify-content: space-between;
+        }
+        .score-item.active { 
+            background: var(--primary-pink); color: white; font-weight: bold;
+            transform: scale(1.05); box-shadow: 0 5px 15px rgba(233, 30, 99, 0.3);
+        }
+        .score-item.milestone {
+            background: rgba(233, 30, 99, 0.15); color: #880e4f; font-weight: 900; border: 1px solid rgba(233,30,99,0.3);
+        }
+        .score-item.milestone.active {
+            background: #ffb300; color: white; border: none;
+        }
+
+        /* Multiple Choice Styles */
+        .btn-option { 
+            background: #f8f9fa; 
+            border: 2px solid #eee; border-radius: 18px; 
+            padding: 15px 20px; margin: 6px 0; cursor: pointer; 
+            text-align: left; font-size: 1.05rem; width: 100%; color: #444; 
+            transition: all 0.2s; font-weight: 500; position: relative;
+        }
+        .btn-option:hover:not(:disabled) { border-color: var(--primary-pink); background: #fff; }
+        .btn-option.selected { background: #fce4ec !important; border-color: var(--primary-pink) !important; color: #880e4f; }
+        .btn-option.correct { background: #e8f5e9 !important; border-color: #4caf50 !important; color: #1b5e20; }
+        .btn-option.wrong { background: #ffebee !important; border-color: #f44336 !important; color: #b71c1c; }
+
+        /* True/False Styles */
+        .btn-tf {
+            border: 2px solid #eee; background: white; border-radius: 8px;
+            padding: 6px 16px; cursor: pointer; transition: 0.2s;
+            font-weight: bold; color: #666; width: 85px; text-align: center;
+        }
+        .btn-tf.selected-t { background: var(--correct-green); color: white; border-color: var(--correct-green); }
+        .btn-tf.selected-f { background: var(--wrong-red); color: white; border-color: var(--wrong-red); }
+        .btn-tf:hover:not(:disabled) { filter: brightness(0.95); }
+
+        /* Short Answer Styles */
+        .short-answer-input {
+            width: 100%; padding: 18px; border-radius: 18px; border: 3px solid #eee;
+            font-size: 1.5rem; text-align: center; font-weight: bold; color: var(--primary-pink);
+            outline: none; transition: 0.3s; margin-top: 15px; letter-spacing: 2px;
+        }
+        .short-answer-input:focus { border-color: var(--primary-pink); }
+
+        /* Lifeline Styles */
+        .lifeline-btn {
+            background: rgba(233, 30, 99, 0.1); border: 1px solid rgba(233, 30, 99, 0.2);
+            color: var(--primary-pink); padding: 6px 14px; border-radius: 20px;
+            font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.3s;
+        }
+        .lifeline-btn:hover:not(.used) { background: var(--primary-pink); color: white; transform: scale(1.05); }
+        .lifeline-btn.used { opacity: 0.4; cursor: not-allowed; filter: grayscale(100%); }
+        .hidden-5050 { opacity: 0; pointer-events: none; }
+
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        
+        .input-field {
+            width: 100%; padding: 15px 20px; border-radius: 15px; outline: none;
+            border: 2px solid #eee; margin-bottom: 15px; font-size: 16px;
+        }
+
+        .sound-btn {
+            background: rgba(233, 30, 99, 0.1); color: var(--primary-pink);
+            border: none; border-radius: 50%; width: 45px; height: 45px;
+            font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: 0.3s; margin-right: 15px;
+        }
+        .sound-btn:hover { background: var(--primary-pink); color: white; transform: scale(1.1); }
+
+        /* History Table */
+        .history-table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+        .history-table th, .history-table td { border: 1px solid #fce4ec; padding: 10px; }
+        .history-table th { background: var(--soft-pink); color: #880e4f; }
+        .history-table tr:nth-child(even) { background: #fffcfd; }
+    </style>
+</head>
+<body>
+
+<div class="bg-animated" id="bgBubbles"></div>
+
+<div class="game-container">
+    <div class="top-bar">
+        <div class="flex flex-col">
+            <div class="text-[11px] uppercase tracking-widest text-pink-500 font-black mb-1">ÔN TẬP KHTN 6</div>
+            <div id="userInfo" class="text-xl font-black text-gray-800" style="font-family:'Pacifico'">Ai Là Triệu Phú - KHTN 6</div>
+        </div>
+        <div class="flex items-center">
+            <button id="soundToggleBtn" onclick="toggleSound()" class="sound-btn" title="Bật/Tắt Âm thanh">🔊</button>
+            <div class="bg-white px-8 py-3 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-center min-w-[120px]">
+                <span class="text-3xl font-black text-pink-600" id="timer">180s</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="question-area">
+            <div id="questionWrapper" class="w-full">
+                
+                <div class="flex justify-between items-center mb-4">
+                    <div id="qLabel" class="bg-pink-100 text-pink-700 font-bold uppercase tracking-widest text-xs px-4 py-2 rounded-full">Câu hỏi 1</div>
+                    <div id="lifelines-container" class="flex gap-2" style="display: none;">
+                        <button id="ll-5050" class="lifeline-btn" onclick="useLifeline('5050')" title="Bỏ 2 phương án sai">50:50</button>
+                        <button id="ll-call" class="lifeline-btn" onclick="useLifeline('call')" title="Gọi người thân">📞 Người thân</button>
+                        <button id="ll-audience" class="lifeline-btn" onclick="useLifeline('audience')" title="Hỏi ý kiến khán giả">👥 Khán giả</button>
+                    </div>
+                </div>
+
+                <h2 id="qText" class="text-2xl font-black mb-6 text-gray-800 leading-tight"></h2>
+                
+                <p id="tfInstruction" class="text-pink-500 italic mb-4 font-medium" style="display:none;">* Vui lòng chọn Đúng hoặc Sai cho tất cả các nhận định dưới đây:</p>
+                
+                <div id="hint-box" class="hidden bg-pink-50 border-l-4 border-pink-500 p-4 mb-6 rounded-r-lg text-pink-800 text-base font-medium"></div>
+
+                <div id="optionsContainer"></div>
+                
+                <div id="actionZone" class="mt-8 text-center pt-6 border-t border-gray-100 hidden">
+                    <button id="submitAnsBtn" onclick="verifyAnswer()" class="bg-pink-600 text-white font-black px-12 py-3 rounded-xl shadow-lg hover:bg-pink-700 transition disabled:opacity-50">GỬI ĐÁP ÁN</button>
+                </div>
+            </div>
+        </div>
+        <div class="score-board" id="scoreBar">
+            <!-- Sinh ra từ JS theo chiều ngược (Câu 1 ở dưới) -->
+        </div>
+    </div>
+
+    <div class="flex justify-between items-end mt-4">
+        <div id="schoolDisplay" class="text-sm font-bold text-pink-600 bg-white px-4 py-2 rounded-xl shadow-sm">Vui lòng đăng nhập thông tin</div>
+        <div class="text-[12px] font-bold text-gray-500">
+            Bản quyền thuộc về Trường THCS Thuỷ Phương, Thành phố Huế
+        </div>
+    </div>
+
+    <!-- Modal Nhập Thông Tin -->
+    <div class="modal" id="loginModal">
+        <div class="bg-white p-10 rounded-[40px] w-full max-w-md text-center shadow-2xl">
+            <div class="text-4xl font-black mb-2 text-pink-600" style="font-family:'Pacifico'">Ai Là Triệu Phú</div>
+            <div class="text-sm font-bold text-gray-400 mb-8 uppercase tracking-widest">KHTN 6 - Bài 45: Lực cản của nước</div>
+            <input type="text" id="inName" placeholder="Họ và tên" class="input-field">
+            <input type="text" id="inSBD" placeholder="Số báo danh" class="input-field">
+            <input type="text" id="inClass" placeholder="Lớp" class="input-field">
+            <input type="text" id="inSchool" placeholder="Tên trường học" class="input-field">
+            <button onclick="startGame()" class="w-full bg-pink-600 text-white py-4 rounded-2xl font-black text-lg mt-4 hover:bg-pink-700 transform active:scale-95 transition-all">VÀO NGỒI GHẾ NÓNG</button>
+        </div>
+    </div>
+
+    <!-- Modal Kết Thúc Trò Chơi -->
+    <div class="modal" id="endModal" style="display:none;">
+        <div class="bg-white p-10 rounded-[40px] w-full max-w-md text-center shadow-2xl relative">
+            <h2 id="endTitle" class="text-2xl font-black text-pink-600 mb-2 uppercase">TRÒ CHƠI KẾT THÚC</h2>
+            <div class="text-sm font-bold text-gray-500 mb-6" id="endReason"></div>
+            
+            <div class="relative w-40 h-40 mx-auto mb-6 bg-gray-50 rounded-full flex flex-col items-center justify-center border-8 border-pink-50 shadow-inner">
+                <span class="text-5xl font-black text-pink-600" id="finalScoreText">0</span>
+                <span class="text-sm font-bold text-gray-400">ĐIỂM</span>
+            </div>
+            
+            <div id="feedbackText" class="mb-8 px-4 text-base font-medium text-gray-700 italic"></div>
+
+            <div class="flex gap-3">
+                <button onclick="showHistory()" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition">XEM LỊCH SỬ</button>
+                <button onclick="retryGame()" class="flex-1 bg-pink-600 text-white py-3 rounded-xl font-bold hover:bg-pink-700 transition">CHƠI LẠI</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Lịch Sử -->
+    <div class="modal" id="historyModal" style="display:none;">
+        <div class="bg-white p-6 rounded-3xl w-full max-w-4xl h-[85vh] flex flex-col shadow-2xl relative">
+            <h2 class="text-2xl font-black text-pink-600 mb-4 font-['Pacifico']">Lịch sử làm bài</h2>
+            <div class="flex-1 overflow-auto rounded-xl border border-gray-100">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th width="8%">Câu</th>
+                            <th width="32%">Nội dung</th>
+                            <th width="15%">Đ/Án Bạn Chọn</th>
+                            <th width="15%">Đ/Án Đúng</th>
+                            <th width="30%">Giải thích</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody"></tbody>
+                </table>
+            </div>
+            <div class="mt-4 text-right">
+                <button onclick="closeHistoryAndRetry()" class="bg-pink-600 text-white py-3 px-8 rounded-xl font-bold hover:bg-pink-700 transition">ĐÓNG VÀ CHƠI LẠI</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- NGÂN HÀNG 40 CÂU HỎI BÀI 45: LỰC CẢN CỦA NƯỚC (KHTN LỚP 6) ---
+    const fullBank = [
+        // 24 CÂU TRẮC NGHIỆM ĐA LỰA CHỌN (MC)
+        { id: 1, type: "choice", q: "Lực cản của nước tác dụng lên một vật chuyển động có chiều như thế nào?", o: ["Vuông góc với chiều chuyển động.", "Cùng chiều với chiều chuyển động.", "Ngược chiều với chiều chuyển động.", "Hướng thẳng đứng từ trên xuống."], a: 2, exp: "Lực cản của nước có tác dụng cản trở chuyển động, nên nó luôn có chiều ngược lại với chiều di chuyển của vật." },
+        { id: 2, type: "choice", q: "Khi ta dùng tay khuấy nước trong chậu, ta cảm thấy nặng tay. Điều này là do đâu?", o: ["Do nước bị đặc lại.", "Do lực cản của nước tác dụng lên tay.", "Do lực hút của Trái Đất tăng lên.", "Do trọng lượng của tay tăng lên."], a: 1, exp: "Nước tạo ra một lực cản chống lại mọi vật chuyển động xuyên qua nó." },
+        { id: 3, type: "choice", q: "Vì sao các loài cá bơi rất nhanh dưới đại dương thường có cơ thể hình thoi (thuôn nhọn ở đầu)?", o: ["Để dễ bắt mồi hơn.", "Để làm giảm khối lượng cơ thể.", "Để làm giảm lực cản của nước.", "Để bơi đẹp mắt hơn."], a: 2, exp: "Hình thoi (hay hình giọt nước) là thiết kế khí động học giúp chẻ nước ra hai bên, làm giảm tối đa lực cản." },
+        { id: 4, type: "choice", q: "Vật nào sau đây chịu lực cản của nước LỚN NHẤT khi di chuyển với cùng một tốc độ?", o: ["Một chiếc kim nhỏ.", "Một tấm ván gỗ lớn để phẳng, nằm ngang.", "Một quả bóng bàn.", "Một tấm ván gỗ lớn để thẳng đứng, vuông góc mặt nước."], a: 3, exp: "Vật có diện tích mặt cản (phần đối diện trực tiếp với dòng nước) càng lớn thì chịu lực cản càng mạnh." },
+        { id: 5, type: "choice", q: "Nếu so sánh, lực cản của nước lớn hơn hay nhỏ hơn lực cản của không khí (với cùng một vật, cùng tốc độ)?", o: ["Bằng nhau.", "Lớn hơn rất nhiều.", "Nhỏ hơn rất nhiều.", "Lúc lớn lúc nhỏ."], a: 1, exp: "Nước đặc (có mật độ vật chất) cao hơn không khí hàng nghìn lần, nên lực cản sinh ra cũng lớn hơn rất nhiều." },
+        { id: 6, type: "choice", q: "Tại sao đi bộ dưới hồ bơi lại thấy khó khăn, nặng nề và chậm chạp hơn đi bộ trên cạn?", o: ["Vì dưới nước ta bị mất trọng lượng.", "Vì dưới hồ bơi trơn hơn.", "Vì lực cản của nước lớn hơn lực cản của không khí.", "Vì dưới nước không có ma sát."], a: 2, exp: "Khi bước đi dưới nước, cơ thể phải đẩy toàn bộ khối nước phía trước ra xa, chịu lực cản rất lớn từ nước." },
+        { id: 7, type: "choice", q: "Người thợ lặn thường mặc những bộ đồ lặn chuyên dụng bó sát vào cơ thể chủ yếu để làm gì?", o: ["Để chống lạnh và làm giảm lực cản của nước.", "Để nhìn thời trang hơn.", "Để làm tăng lực đẩy Ác-si-mét.", "Để tránh bị cá cắn."], a: 0, exp: "Bộ đồ lặn bó sát giúp cơ thể trơn láng, không bị thùng thình, từ đó giảm tối đa lực cản của dòng nước." },
+        { id: 8, type: "choice", q: "Khi thả một viên bi sắt và một tờ giấy phẳng vo tròn (cùng khối lượng) rơi trong chậu nước, vật nào chìm nhanh hơn?", o: ["Tờ giấy vo tròn.", "Cả hai chìm bằng nhau.", "Không vật nào chìm.", "Viên bi sắt chìm nhanh hơn."], a: 3, exp: "Viên bi sắt có hình cầu trơn và nhỏ hơn, ít bị nước cản lại nên rơi nhanh hơn so với giấy vo tròn (vẫn còn gồ ghề)." },
+        { id: 9, type: "choice", q: "Yếu tố nào sau đây KHÔNG ảnh hưởng đến độ lớn của lực cản của nước?", o: ["Màu sắc của vật.", "Diện tích phần mặt vật cản dòng nước.", "Tốc độ di chuyển của vật.", "Hình dáng của vật."], a: 0, exp: "Lực cản phụ thuộc vào hình dáng, diện tích mặt cản và tốc độ. Màu sắc hoàn toàn không ảnh hưởng." },
+        { id: 10, type: "choice", q: "Tàu ngầm được các kĩ sư thiết kế có hình dáng bên ngoài giống với loài sinh vật nào nhất để bơi nhanh dưới biển?", o: ["Con rùa biển.", "Con mực.", "Con cá.", "Con sứa."], a: 2, exp: "Tàu ngầm có hình thoi thuôn nhọn giống hệt như một con cá khổng lồ để giảm bớt lực cản của nước." },
+        { id: 11, type: "choice", q: "Trong môn khoa học tự nhiên, cả nước và không khí đều có thể chảy được nên chúng được gọi chung bằng thuật ngữ gì?", o: ["Chất rắn.", "Chất lưu.", "Chất đàn hồi.", "Chất dẻo."], a: 1, exp: "Chất lỏng (nước) và chất khí (không khí) có khả năng chảy nên được gọi chung là chất lưu. Chúng đều gây ra lực cản." },
+        { id: 12, type: "choice", q: "Hình dạng nào sau đây giúp vật di chuyển trong nước ít bị cản nhất (hình dáng tối ưu nhất)?", o: ["Hình vuông.", "Hình chữ nhật.", "Hình giọt nước (thuôn nhọn dài).", "Hình tam giác phẳng."], a: 2, exp: "Hình giọt nước lướt đi rất êm vì dòng nước trượt qua hai bên thân dễ dàng, không tạo ra xoáy nước cản lại phía sau." },
+        { id: 13, type: "choice", q: "Khi một con thuyền buồm đang chạy trên mặt hồ, con thuyền chịu tác dụng của những loại lực cản nào?", o: ["Chỉ chịu lực cản của nước.", "Chỉ chịu lực cản của không khí.", "Chịu lực cản của cả nước (ở phần đáy) và không khí (phần buồm).", "Không chịu lực cản nào."], a: 2, exp: "Phần ngập dưới nước chịu lực cản của nước, phần nổi bên trên chịu lực cản của gió (không khí)." },
+        { id: 14, type: "choice", q: "Khi xuất phát, vận động viên bơi lội thường chụm hai tay vươn thẳng về phía trước, ép sát đầu để lao xuống nước. Động tác này nhằm mục đích gì?", o: ["Làm tăng diện tích tiếp xúc với nước.", "Để giảm bớt diện tích mặt cản, giúp lướt đi nhanh hơn.", "Để nhìn thấy đáy hồ rõ hơn.", "Để hít được nhiều không khí."], a: 1, exp: "Tạo thành một mũi nhọn vạch nước ra, giảm thiểu diện tích mặt cản trực tiếp để ít bị nước cản lại nhất." },
+        { id: 15, type: "choice", q: "Nếu một hòn đá đang nằm yên hoàn toàn dưới đáy hồ nước thì lực cản của nước tác dụng lên hòn đá lúc này là bao nhiêu?", o: ["Rất lớn.", "Bằng với trọng lượng hòn đá.", "Bằng 0 (không có lực cản).", "Luôn thay đổi."], a: 2, exp: "Lực cản của nước chỉ sinh ra khi vật có SỰ CHUYỂN ĐỘNG xuyên qua dòng nước." },
+        { id: 16, type: "choice", q: "Khi em chạy xe đạp thật nhanh trên đường, em thấy gió tạt mạnh vào mặt làm xe khó đi hơn. Đây là hiện tượng gì?", o: ["Lực cản của không khí.", "Lực đẩy Ác-si-mét.", "Lực cản của nước.", "Lực ma sát nghỉ."], a: 0, exp: "Không khí cũng là chất lưu, khi ta di chuyển nhanh thì không khí cản lại, tạo ra lực cản của không khí." },
+        { id: 17, type: "choice", q: "Tại sao mũi của các canô cao tốc lại thường được thiết kế vuốt nhọn?", o: ["Để làm canô nặng thêm.", "Để canô có thể rẽ nước dễ dàng, giảm thiểu lực cản.", "Để chứa được nhiều hàng hóa.", "Để khi va chạm không bị vỡ."], a: 1, exp: "Mũi nhọn giống như con dao cắt dòng nước ra làm đôi, giúp canô không bị khối nước phía trước cản lại." },
+        { id: 18, type: "choice", q: "Khi nhảy dù từ trên máy bay xuống, lực cản của không khí tác dụng lên chiếc dù đang mở rộng có tác dụng gì?", o: ["Làm người nhảy dù rơi nhanh hơn.", "Làm tăng trọng lượng của người.", "Cản lại sự rơi, giúp người nhảy dù rơi chậm và an toàn.", "Không có tác dụng gì."], a: 2, exp: "Tán dù xòe rất rộng làm tăng tối đa lực cản của không khí, phanh hãm tốc độ rơi của người nhảy." },
+        { id: 19, type: "choice", q: "Môn thể thao nào sau đây vận động viên bị ảnh hưởng (chịu lực cản) bởi nước rõ rệt nhất?", o: ["Bóng đá.", "Đua thuyền Rowing, bơi lội.", "Chạy bộ điền kinh.", "Đánh cờ vua."], a: 1, exp: "Các môn thể thao dưới nước luôn phải tìm cách thắng được lực cản khổng lồ của nước để tiến lên." },
+        { id: 20, type: "choice", q: "Nhờ có lực cản của nước mà một thiết bị đặc biệt trên tàu ngầm có thể xoay đổi hướng tàu. Đó là bộ phận nào?", o: ["Chân vịt và bánh lái.", "Ống nhòm.", "Cửa sổ.", "Động cơ điện."], a: 0, exp: "Khi bẻ bánh lái ngang, dòng nước cản vào bánh lái tạo ra lực đẩy đuôi tàu quay sang hướng khác." },
+        { id: 21, type: "choice", q: "Tại sao khi muốn đứng lại nhanh dưới hồ bơi, ta thường xoay ngang người hoặc dang rộng hai tay hai chân?", o: ["Để làm nhỏ diện tích mặt cản.", "Để tăng tối đa diện tích mặt cản, lợi dụng nước phanh lại.", "Để giảm lực cản của nước.", "Để nổi lên mặt nước."], a: 1, exp: "Dang rộng cơ thể là cách tạo ra một 'tấm ván' cản nước lớn, giúp ta dừng lại lập tức." },
+        { id: 22, type: "choice", q: "Đặc điểm nào của lực cản của nước rất giống với lực ma sát trượt?", o: ["Đều cùng chiều với chuyển động.", "Đều có tác dụng cản trở sự chuyển động của vật.", "Đều phụ thuộc vào độ nhám của mặt đường.", "Đều là lực không tiếp xúc."], a: 1, exp: "Cả hai loại lực này sinh ra đều nhằm mục đích cản lại không cho vật di chuyển tiếp." },
+        { id: 23, type: "choice", q: "Một con cá mập và một con sứa biển. Loài nào có hình dáng chịu ít lực cản của nước hơn khi bơi?", o: ["Con sứa.", "Cả hai bằng nhau.", "Con cá mập.", "Không xác định được."], a: 2, exp: "Cá mập có hình thoi thuôn dài lướt nước cực tốt. Con sứa tỏa hình cây dù nên bơi rất chậm do chịu lực cản lớn." },
+        { id: 24, type: "choice", q: "Mối liên hệ giữa 'Tốc độ' và 'Lực cản của nước' là gì?", o: ["Vật bơi càng nhanh thì lực cản của nước càng lớn.", "Vật bơi càng nhanh thì lực cản của nước càng nhỏ.", "Tốc độ không làm thay đổi lực cản.", "Vật bơi càng chậm thì lực cản càng lớn."], a: 0, exp: "Giống như đi xe máy, chạy càng nhanh gió tạt càng rát mặt. Tốc độ càng cao, lực cản chất lưu càng mạnh." },
+
+        // 8 CÂU ĐÚNG/SAI (TF)
+        {
+            id: 25, type: "tf", q: "Nhận định về lực cản của nước:",
+            opts: [
+                { text: "Nước tạo ra lực cản cản trở chuyển động của bất kì vật nào đi xuyên qua nó.", ans: true },
+                { text: "Lực cản của nước luôn có hướng cùng chiều với chuyển động của vật.", ans: false },
+                { text: "Chỉ có nước mới có lực cản, không khí hoàn toàn không cản trở gì.", ans: false },
+                { text: "Hình dáng vật càng thuôn nhọn thì lực cản của nước tác dụng lên nó càng giảm.", ans: true }
+            ],
+            exp: "Lực cản luôn NGƯỢC chiều chuyển động. Không khí cũng có lực cản (khi nhảy dù, chạy nhanh xe máy)."
+        },
+        {
+            id: 26, type: "tf", q: "So sánh lực cản của nước và lực cản của không khí:",
+            opts: [
+                { text: "Lực cản của nước mạnh hơn lực cản của không khí rất nhiều lần.", ans: true },
+                { text: "Không khí quá nhẹ nên tuyệt đối không tạo ra lực cản.", ans: false },
+                { text: "Cả nước và không khí đều có khả năng chảy nên được gọi chung là chất lưu.", ans: true },
+                { text: "Đi bộ dưới hồ bơi mệt và tốn sức hơn đi trên bờ là do lực cản của nước lớn.", ans: true }
+            ],
+            exp: "Nước đặc hơn không khí nên lực cản lớn hơn hẳn. Không khí vẫn tạo lực cản, minh chứng rõ nhất là sức gió cản khi đi ngược chiều gió."
+        },
+        {
+            id: 27, type: "tf", q: "Mối liên hệ giữa Diện tích tiếp xúc (mặt cản) và lực cản:",
+            opts: [
+                { text: "Diện tích mặt cản trực diện càng to, lực cản của nước càng mạnh.", ans: true },
+                { text: "Hai vật nặng bằng nhau (cùng khối lượng) thì sẽ luôn chịu lực cản của nước giống hệt nhau.", ans: false },
+                { text: "Vo tròn một tờ nilon lại giúp nó ít bị cản nước hơn khi thả rơi xuống chậu nước.", ans: true },
+                { text: "Chiếc chân nhái của thợ lặn xòe rộng ra là để làm GIẢM lực cản của nước.", ans: false }
+            ],
+            exp: "Lực cản phụ thuộc vào diện tích mặt cản, không phụ thuộc vào khối lượng. Chân nhái xòe rộng để TĂNG lực cản khi đạp, giúp tạo lực đẩy mạnh lên phía trước."
+        },
+        {
+            id: 28, type: "tf", q: "Tìm hiểu về các ứng dụng thay đổi lực cản trong kĩ thuật và tự nhiên:",
+            opts: [
+                { text: "Tàu ngầm được chế tạo có hình dáng dài và thon như giọt nước để bơi nhanh.", ans: true },
+                { text: "Mũi của các con tàu đánh cá thường được đóng vuông vức giống cái hộp để rẽ nước tốt hơn.", ans: false },
+                { text: "Cá heo bơi cực kì nhanh nhẹn một phần nhờ vào cơ thể có hình thoi.", ans: true },
+                { text: "Vận động viên bơi lội chuyên nghiệp thường cạo sạch lông cơ thể và đội mũ bơi trơn láng để giảm bớt lực cản.", ans: true }
+            ],
+            exp: "Mũi tàu phải được đóng nhọn để rẽ khối nước sang hai bên, mũi vuông (như cái hộp) sẽ cản nước cực kì khủng khiếp."
+        },
+        {
+            id: 29, type: "tf", q: "Mối quan hệ giữa Tốc độ và Lực cản của chất lưu:",
+            opts: [
+                { text: "Một hòn đá nằm yên dưới đáy hồ vẫn chịu lực cản của nước rất lớn.", ans: false },
+                { text: "Khi em kéo một tấm ván gỗ dưới nước, kéo càng nhanh thì em càng thấy nặng tay.", ans: true },
+                { text: "Khi canô tắt máy, lực cản của nước sẽ ghì chiếc canô lại làm nó chạy chậm dần rồi dừng hẳn.", ans: true },
+                { text: "Tốc độ di chuyển không hề ảnh hưởng gì đến độ lớn của lực cản.", ans: false }
+            ],
+            exp: "Vật đứng yên thì lực cản bằng 0. Khi chạy càng nhanh, khối nước phải bị rẽ ra càng gấp rút nên lực cản phản hồi lại sẽ càng lớn."
+        },
+        {
+            id: 30, type: "tf", q: "Sự tồn tại và tính chất của lực cản:",
+            opts: [
+                { text: "Lực cản của nước sinh ra tại vị trí mặt tiếp xúc giữa bề mặt vật và dòng nước.", ans: true },
+                { text: "Trong môi trường chân không (ngoài không gian vũ trụ), tàu vũ trụ không bị lực cản của chất lưu.", ans: true },
+                { text: "Vì nước rất trơn nên tàu thuyền chạy trên biển không tốn nhiều nhiên liệu như ô tô trên bờ.", ans: false },
+                { text: "Lực cản của nước có tác dụng cản trở sự chuyển động giống hệt như lực ma sát trượt.", ans: true }
+            ],
+            exp: "Lực cản của nước cực kì lớn (lớn hơn ma sát không khí rất nhiều), do đó tàu thủy chạy tốn rất nhiều năng lượng để thắng lực cản này."
+        },
+        {
+            id: 31, type: "tf", q: "Quan sát các loài động vật tiến hóa để thích nghi với môi trường nước:",
+            opts: [
+                { text: "Đa số các loài cá bơi lội giỏi đều tiến hóa cơ thể có hình dáng khí động học (thuôn nhọn).", ans: true },
+                { text: "Cá ngựa (hay sao biển) di chuyển rất chậm chạp một phần vì cơ thể chúng cản nước nhiều.", ans: true },
+                { text: "Tất cả các loài bơi chậm dưới đáy biển đều tiến hóa thành hình dạng mỏng dính như tờ giấy để bơi cho nhanh.", ans: false },
+                { text: "Chân của loài vịt và ếch có màng xòe ra nhằm mục đích tăng lực cản khi chúng quạt nước về phía sau.", ans: true }
+            ],
+            exp: "Các loài bơi chậm đáy biển (như cá đuối, sao biển) mỏng và dẹt chủ yếu để ngụy trang và ẩn nấp, không phải để bơi nhanh."
+        },
+        {
+            id: 32, type: "tf", q: "Liên hệ sang lực cản của không khí đối với các phương tiện tốc độ cao:",
+            opts: [
+                { text: "Tàu siêu tốc chạy trên thanh ray nên chỉ chịu ma sát, không chịu lực cản của không khí.", ans: false },
+                { text: "Đầu của tàu siêu tốc được thiết kế dài và nhọn như viên đạn là để xé gió, giảm lực cản không khí.", ans: true },
+                { text: "Lực cản của không khí sinh ra tuân theo quy luật y hệt như lực cản của nước.", ans: true },
+                { text: "Khi đi xe buýt chạy nhanh, đưa tay ra ngoài cửa sổ sẽ thấy tay bị gió đẩy tụt lại phía sau.", ans: true }
+            ],
+            exp: "Khi chạy ở tốc độ rất cao (hơn 300km/h), lực cản không khí trở thành lực cản lớn nhất mà tàu hỏa siêu tốc phải vượt qua."
+        },
+
+        // 8 CÂU TRẢ LỜI NGẮN (SA) - TỐI ĐA 4 KÍ TỰ HOẶC SỐ
+        { id: 33, type: "short", q: "Đi bộ dưới hồ nước khó khăn và nặng nề hơn trên cạn vì lực cản của nước (1) ... lực cản của không khí. Chọn số tương ứng: 1. Lớn hơn; 2. Nhỏ hơn; 3. Bằng.", a: "1", exp: "Nước đặc hơn không khí rất nhiều nên lực cản tạo ra cũng lớn hơn nhiều lần. Chọn 1 (Lớn hơn)." },
+        { id: 34, type: "short", q: "Hình dáng nào giúp các con tàu rẽ nước lướt đi và giảm lực cản tốt nhất? Chọn số: 1. Hình hộp chữ nhật; 2. Hình thoi (thuôn nhọn); 3. Hình vuông phẳng.", a: "2", exp: "Hình thoi, thuôn nhọn ở mũi là thiết kế khí động học hoàn hảo để chẻ dòng nước." },
+        { id: 35, type: "short", q: "Chọn các ý ĐÚNG và xếp tăng dần: 1. Nước cản trở chuyển động của vật; 2. Mũi tàu nhọn giúp giảm lực cản; 3. Vật đứng im vẫn chịu lực cản nước lớn.", a: "12", exp: "Vật đứng yên thì không chịu lực cản của dòng chảy. Các ý 1 và 2 đúng. Dãy số là 12." },
+        { id: 36, type: "short", q: "Khi một hòn đá đang chìm xuống đáy hồ, lực cản của nước có chiều đẩy hòn đá về hướng nào? Chọn số: 1. Đẩy xuống; 2. Đẩy sang ngang; 3. Đẩy lên trên.", a: "3", exp: "Hòn đá rơi xuống dưới, lực cản luôn ngược chiều chuyển động nên nó sẽ đẩy lên trên." },
+        { id: 37, type: "short", q: "Chân của loài vịt hoặc ếch có một bộ phận xòe ra để đạp nước mạnh hơn. Cấu tạo đó gọi là gì? (Gợi ý: 4 chữ cái, bắt đầu bằng chữ M).", a: "MÀNG", exp: "Lớp màng giữa các ngón chân giúp tăng diện tích mặt cản, tạo lực đẩy nước mạnh hơn." },
+        { id: 38, type: "short", q: "Lực cản của nước tác dụng lên một vật đứng yên hoàn toàn (không có dòng chảy) bằng mấy Newton?", a: "0", exp: "Lực cản chất lưu chỉ sinh ra khi có sự di chuyển tương đối giữa vật và môi trường chất lưu." },
+        { id: 39, type: "short", q: "Vật A bơi chậm chịu lực cản 10N. Nếu nó bơi nhanh hơn rất nhiều, lực cản sẽ thế nào so với 10N? Chọn số: 1. Tăng (lớn hơn 10N); 2. Giảm; 3. Bằng.", a: "1", exp: "Tốc độ di chuyển càng lớn thì lực cản sinh ra chống lại vật càng mạnh." },
+        { id: 40, type: "short", q: "Môn thể thao nào vận động viên phải tốn nhiều sức để thắng lực cản của nước nhất? Chọn số: 1. Cờ vua; 2. Điền kinh; 3. Bơi lội; 4. Đua xe đạp.", a: "3", exp: "Bơi lội diễn ra hoàn toàn dưới nước, chịu ảnh hưởng trực tiếp của lực cản nước." }
+    ];
+
+    // --- GAME STATE ---
+    let sessionBank = [];
+    let currentIndex = 0;
+    let currentAns = null;
+    let isExamFinished = false;
+    let timeLeft = 180;
+    let timerInterval;
+    let isGameStarted = false;
+    let lifelines = { '5050': true, 'call': true, 'audience': true };
+    let historyLog = [];
+
+    const scoreMap = [0, 1, 2, 3, 4, 5, 5.6, 6.2, 6.8, 7.4, 8, 8.2, 8.4, 8.6, 8.8, 9, 9.2, 9.4, 9.6, 9.8, 10];
+
+    // --- AUDIO ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+    let soundEnabled = true;
+
+    function initAudio() {
+        if (!audioCtx && soundEnabled) audioCtx = new AudioContext();
+    }
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        document.getElementById('soundToggleBtn').innerText = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) playSound('click');
+    }
+    function playSound(type) {
+        if (!soundEnabled) return;
+        if (!audioCtx) initAudio();
+        if (!audioCtx) return;
+
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'click' || type === 'pingpong') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+            gainNode.gain.setValueAtTime(0, now); gainNode.gain.linearRampToValueAtTime(0.3, now + 0.02);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'correct') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(554.37, now + 0.1); osc.frequency.setValueAtTime(659.25, now + 0.2);
+            osc.frequency.setValueAtTime(880, now + 0.3); gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.6); osc.start(now); osc.stop(now + 0.6);
+        } else if (type === 'wrong') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now + 0.5); gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.5); osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'win') {
+            osc.type = 'square'; [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => { osc.frequency.setValueAtTime(freq, now + i * 0.15); });
+            gainNode.gain.setValueAtTime(0.2, now); gainNode.gain.linearRampToValueAtTime(0, now + 1);
+            osc.start(now); osc.stop(now + 1);
+        }
+    }
+
+    // Load LocalStorage
+    window.onload = () => {
+        const savedUser = localStorage.getItem('khtn6_user');
+        if (savedUser) {
+            try {
+                const u = JSON.parse(savedUser);
+                document.getElementById('inName').value = u.name || '';
+                document.getElementById('inSBD').value = u.sbd || '';
+                document.getElementById('inClass').value = u.class || '';
+                document.getElementById('inSchool').value = u.school || '';
+            } catch(e) {}
+        }
+    };
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // Bubbles Generator
+    const bg = document.getElementById('bgBubbles');
+    for(let i=0; i<25; i++) {
+        const b = document.createElement('div');
+        b.className = 'bubble';
+        const size = Math.random() * 80 + 20;
+        b.style.width = size + 'px'; b.style.height = size + 'px';
+        b.style.left = Math.random() * 100 + 'vw';
+        b.style.animationDelay = Math.random() * 10 + 's';
+        bg.appendChild(b);
+    }
+
+    function startGame() {
+        const name = document.getElementById('inName').value;
+        const sbd = document.getElementById('inSBD').value;
+        const className = document.getElementById('inClass').value;
+        const school = document.getElementById('inSchool').value;
+        if(!name || !sbd) return alert("Vui lòng điền đủ thông tin!");
+
+        localStorage.setItem('khtn6_user', JSON.stringify({ name, sbd, class: className, school }));
+        document.getElementById('userInfo').innerText = `${name.toUpperCase()} - ${className} (SBD: ${sbd})`;
+        document.getElementById('schoolDisplay').innerText = `${name} - SBD: ${sbd}`;
+        
+        initAudio(); playSound('click');
+        resetGameEngine();
+        document.getElementById('loginModal').style.display = 'none';
+    }
+
+    function retryGame() {
+        playSound('click');
+        document.getElementById('endModal').style.display = 'none';
+        document.getElementById('historyModal').style.display = 'none';
+        resetGameEngine();
+    }
+
+    function closeHistoryAndRetry() {
+        retryGame();
+    }
+
+    function resetGameEngine() {
+        isExamFinished = false;
+        currentIndex = 0;
+        historyLog = [];
+        lifelines = { '5050': true, 'call': true, 'audience': true };
+        document.getElementById('ll-5050').classList.remove('used');
+        document.getElementById('ll-call').classList.remove('used');
+        document.getElementById('ll-audience').classList.remove('used');
+        document.getElementById('lifelines-container').style.display = 'flex';
+
+        // Lấy đúng 20 câu: 12 MC, 4 TF, 4 SA
+        let mcs = shuffle([...fullBank.filter(q => q.type === 'choice')]).slice(0, 12);
+        let tfs = shuffle([...fullBank.filter(q => q.type === 'tf')]).slice(0, 4);
+        let sas = shuffle([...fullBank.filter(q => q.type === 'short')]).slice(0, 4);
+        sessionBank = [...mcs, ...tfs, ...sas];
+
+        isGameStarted = true;
+        renderScoreBoard();
+        loadQuestion();
+    }
+
+    function renderScoreBoard() {
+        const board = document.getElementById('scoreBar');
+        board.innerHTML = '';
+        for (let i = 1; i <= 20; i++) {
+            const div = document.createElement('div');
+            div.className = 'score-item';
+            div.id = `score-dot-${i}`;
+            if(i === 5 || i === 10 || i === 20) div.classList.add('milestone');
+            div.innerHTML = `<span>Câu ${i}</span><span>${scoreMap[i].toString().replace('.', ',')}</span>`;
+            board.appendChild(div);
+        }
+        updateScoreBoardHighlight();
+    }
+
+    function updateScoreBoardHighlight() {
+        for (let i = 1; i <= 20; i++) {
+            const el = document.getElementById(`score-dot-${i}`);
+            el.classList.remove('active');
+            if (i === currentIndex + 1) el.classList.add('active');
+        }
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            const timerEl = document.getElementById('timer');
+            timerEl.innerText = `${timeLeft}s`;
+            if (timeLeft <= 30) {
+                timerEl.style.color = "var(--wrong-red)";
+            } else {
+                timerEl.style.color = "var(--primary-pink)";
+            }
+            if(timeLeft <= 0) {
+                clearInterval(timerInterval);
+                document.querySelectorAll('.btn-option').forEach(b => b.disabled = true);
+                const submitBtn = document.getElementById('submitAnsBtn');
+                if(submitBtn) submitBtn.disabled = true;
+                handleGameOver(false, "HẾT THỜI GIAN!");
+            }
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        if(currentIndex >= 20) return;
+        currentAns = null;
+        updateScoreBoardHighlight();
+
+        const qData = sessionBank[currentIndex];
+        document.getElementById('qLabel').innerText = `CÂU HỎI ${currentIndex + 1}`;
+        document.getElementById('qText').innerHTML = qData.q;
+        
+        const hintBox = document.getElementById('hint-box');
+        if (qData.activeHint) {
+            hintBox.innerHTML = qData.activeHint; hintBox.classList.remove('hidden');
+        } else {
+            hintBox.classList.add('hidden');
+        }
+
+        const tfInstruct = document.getElementById('tfInstruction');
+        tfInstruct.style.display = (qData.type === 'tf') ? 'block' : 'none';
+
+        const cont = document.getElementById('optionsContainer');
+        cont.innerHTML = '';
+        
+        const actionZone = document.getElementById('actionZone');
+        const submitBtn = document.getElementById('submitAnsBtn');
+        submitBtn.disabled = true;
+
+        if(qData.type === "choice") {
+            actionZone.classList.add('hidden'); // MC tự động submit khi click
+            if(!qData.shuffledOpt) {
+                let mapped = qData.o.map((text, idx) => ({ text, isCorrect: idx === qData.a }));
+                mapped = shuffle(mapped);
+                qData.shuffledOpt = mapped.map(x => x.text);
+                qData.correctIdx = mapped.findIndex(x => x.isCorrect);
+            }
+
+            qData.shuffledOpt.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-option';
+                btn.id = `opt-${idx}`;
+                if (qData.hiddenOptions && qData.hiddenOptions.includes(idx)) {
+                    btn.classList.add('hidden-5050');
+                }
+                btn.innerHTML = `<span class="text-pink-500 font-black mr-4">${String.fromCharCode(65+idx)}.</span> ${opt}`;
+                btn.onclick = () => { 
+                    playSound('pingpong');
+                    currentAns = idx;
+                    document.querySelectorAll('.btn-option').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    document.querySelectorAll('.btn-option').forEach(b => b.disabled = true);
+                    setTimeout(verifyAnswer, 800);
+                };
+                cont.appendChild(btn);
+            });
+        } 
+        else if(qData.type === "tf") {
+            actionZone.classList.remove('hidden');
+            currentAns = [null, null, null, null];
+            
+            qData.opts.forEach((opt, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-pink-50/30 p-3 rounded-xl border border-pink-100 mb-2';
+                
+                const textDiv = document.createElement('div');
+                textDiv.className = 'flex-1 mr-4 text-gray-700 leading-relaxed';
+                textDiv.innerHTML = `<b class="text-pink-600 mr-2">${String.fromCharCode(97+idx)})</b> ${opt.text}`;
+                
+                const btnGroup = document.createElement('div');
+                btnGroup.className = 'flex gap-2';
+                
+                const btnT = document.createElement('button');
+                btnT.className = 'btn-tf text-green-600 hover:bg-green-50';
+                btnT.innerText = 'Đúng';
+                
+                const btnF = document.createElement('button');
+                btnF.className = 'btn-tf text-red-600 hover:bg-red-50';
+                btnF.innerText = 'Sai';
+
+                btnT.onclick = () => {
+                    playSound('pingpong');
+                    currentAns[idx] = true;
+                    btnT.classList.add('selected-t'); btnF.classList.remove('selected-f');
+                    checkEnableSubmit();
+                };
+                btnF.onclick = () => {
+                    playSound('pingpong');
+                    currentAns[idx] = false;
+                    btnF.classList.add('selected-f'); btnT.classList.remove('selected-t');
+                    checkEnableSubmit();
+                };
+                btnGroup.appendChild(btnT); btnGroup.appendChild(btnF);
+                row.appendChild(textDiv); row.appendChild(btnGroup);
+                cont.appendChild(row);
+            });
+        }
+        else if(qData.type === "short") {
+            actionZone.classList.remove('hidden');
+            const input = document.createElement('input');
+            input.type = "text";
+            input.id = "saInput";
+            input.className = "short-answer-input";
+            input.placeholder = "Nhập đáp án (tối đa 4 kí tự)";
+            input.maxLength = 4;
+            input.oninput = (e) => { 
+                currentAns = e.target.value.trim();
+                checkEnableSubmit();
+            };
+            input.addEventListener('keypress', function(e) {
+                if(e.key === 'Enter' && currentAns && currentAns !== "") verifyAnswer();
+            });
+            cont.appendChild(input);
+            setTimeout(() => input.focus(), 100);
+        }
+        
+        if (window.MathJax && MathJax.typesetPromise) {
+            MathJax.typesetPromise().catch(function (err) {});
+        }
+
+        clearInterval(timerInterval);
+        timeLeft = 180;
+        document.getElementById('timer').innerText = `${timeLeft}s`;
+        document.getElementById('timer').style.color = "var(--primary-pink)";
+        startTimer();
+    }
+
+    function checkEnableSubmit() {
+        const qData = sessionBank[currentIndex];
+        const btn = document.getElementById('submitAnsBtn');
+        if(qData.type === 'tf') {
+            btn.disabled = !currentAns.every(x => x !== null);
+        } else if (qData.type === 'short') {
+            btn.disabled = !currentAns || currentAns === "";
+        }
+    }
+
+    function verifyAnswer() {
+        clearInterval(timerInterval);
+        document.getElementById('submitAnsBtn').disabled = true;
+        const qData = sessionBank[currentIndex];
+        let isCorrect = false;
+        
+        let userStr = "";
+        let correctStr = "";
+
+        if(qData.type === "choice") {
+            isCorrect = (currentAns === qData.correctIdx);
+            
+            if (currentAns !== null) {
+                document.getElementById(`opt-${currentAns}`).classList.remove('selected');
+                if(isCorrect) {
+                    document.getElementById(`opt-${currentAns}`).classList.add('correct');
+                } else {
+                    document.getElementById(`opt-${currentAns}`).classList.add('wrong');
+                    document.getElementById(`opt-${qData.correctIdx}`).classList.add('correct');
+                }
+                userStr = String.fromCharCode(65+currentAns);
+            } else {
+                userStr = "Không trả lời";
+                document.getElementById(`opt-${qData.correctIdx}`).classList.add('correct');
+            }
+            
+            correctStr = String.fromCharCode(65+qData.correctIdx);
+        } 
+        else if (qData.type === "tf") {
+            if (currentAns.includes(null)) {
+                isCorrect = false;
+                userStr = "Không trả lời đủ";
+            } else {
+                isCorrect = currentAns.every((v, i) => v === qData.opts[i].ans);
+                userStr = currentAns.map(v => v ? 'Đ' : 'S').join(', ');
+            }
+            correctStr = qData.opts.map(v => v.ans ? 'Đ' : 'S').join(', ');
+            if(!isCorrect) {
+                document.querySelectorAll('.btn-tf').forEach(b => b.style.opacity = '0.5');
+            }
+        } 
+        else if (qData.type === "short") {
+            if (!currentAns || currentAns === "") {
+                isCorrect = false;
+                userStr = "Không trả lời";
+            } else {
+                isCorrect = (currentAns.toLowerCase() === qData.a.toLowerCase());
+                userStr = currentAns;
+            }
+            
+            correctStr = qData.a;
+            const inp = document.getElementById('saInput');
+            if (inp) {
+                if(isCorrect) {
+                    inp.style.borderColor = 'var(--correct-green)'; inp.style.background = '#e8f5e9';
+                } else {
+                    inp.style.borderColor = 'var(--wrong-red)'; inp.style.background = '#ffebee';
+                }
+            }
+        }
+
+        historyLog.push({
+            num: currentIndex + 1,
+            q: qData.q,
+            u: userStr,
+            c: correctStr,
+            exp: qData.exp,
+            isRight: isCorrect
+        });
+
+        if(isCorrect) {
+            playSound('correct');
+            setTimeout(() => {
+                currentIndex++;
+                if(currentIndex === 20) handleGameOver(true, "TUYỆT VỜI! BẠN ĐÃ TRỞ THÀNH TRIỆU PHÚ!");
+                else loadQuestion();
+            }, 1500);
+        } else {
+            playSound('wrong');
+            setTimeout(() => handleGameOver(false, "TRẢ LỜI SAI!"), 2000);
+        }
+    }
+
+    function handleGameOver(isWin, reason) {
+        clearInterval(timerInterval);
+        isExamFinished = true;
+        document.getElementById('lifelines-container').style.display = 'none';
+        
+        let finalScore = 0;
+        if(isWin) finalScore = 10;
+        else {
+            if (currentIndex >= 10) finalScore = 8;
+            else if (currentIndex >= 5) finalScore = 5;
+            else finalScore = 0;
+        }
+
+        document.getElementById('endModal').style.display = 'flex';
+        document.getElementById('endTitle').innerText = isWin ? "CHÚC MỪNG CHIẾN THẮNG" : "TRÒ CHƠI KẾT THÚC";
+        document.getElementById('endReason').innerText = reason;
+        document.getElementById('finalScoreText').innerText = finalScore.toString().replace('.', ',');
+        
+        const feedbackEl = document.getElementById('feedbackText');
+        if(finalScore === 10) {
+            feedbackEl.innerText = "“Xuất sắc! Bạn đã vượt qua 20/20 câu!”";
+            playSound('win');
+            if(window.confetti) confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
+        }
+        else if(finalScore >= 8) {
+            feedbackEl.innerText = "“Tuyệt vời! Đạt được mốc 10 câu là một kết quả Tốt.”";
+            playSound('win');
+            if(window.confetti) confetti({ particleCount: 80, spread: 80, origin: { y: 0.6 } });
+        }
+        else if(finalScore >= 5) {
+            feedbackEl.innerText = "“Khá lắm, bạn đã vượt qua cột mốc đầu tiên!”";
+            playSound('correct');
+        }
+        else {
+            feedbackEl.innerText = "“Rất tiếc, bạn chưa qua được cột mốc 5. Hãy thử lại nhé!”";
+        }
+        
+        initScratchCard();
+    }
+
+    function showHistory() {
+        document.getElementById('endModal').style.display = 'none';
+        const tbody = document.getElementById('historyBody');
+        tbody.innerHTML = '';
+        historyLog.forEach(h => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="text-center font-bold text-pink-600">${h.num}</td>
+                <td>${h.q}</td>
+                <td class="font-bold ${h.isRight ? 'text-green-600' : 'text-red-600'}">${h.u}</td>
+                <td class="font-bold text-green-600">${h.c}</td>
+                <td class="text-gray-500 italic">${h.exp}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
+        document.getElementById('historyModal').style.display = 'flex';
+    }
+
+    function useLifeline(type) {
+        if (!lifelines[type] || isExamFinished) return;
+        playSound('pingpong');
+        lifelines[type] = false;
+        document.getElementById(`ll-${type}`).classList.add('used');
+
+        let q = sessionBank[currentIndex];
+        let hintSource = q.exp; 
+
+        if (q.type === 'choice') {
+            if (type === '5050') {
+                let wrongs = [0,1,2,3].filter(i => i !== q.correctIdx);
+                wrongs = shuffle(wrongs);
+                q.hiddenOptions = [wrongs[0], wrongs[1]];
+                document.getElementById(`opt-${wrongs[0]}`).classList.add('hidden-5050');
+                document.getElementById(`opt-${wrongs[1]}`).classList.add('hidden-5050');
+            } else if (type === 'call') {
+                let ansChar = String.fromCharCode(65 + q.correctIdx);
+                showHintBox(`📞 <b>Người thân nói:</b> "Theo mình đáp án đúng là <b>${ansChar}</b>. ${hintSource}"`);
+            } else if (type === 'audience') {
+                let votes = [0, 0, 0, 0];
+                let correctVote = Math.floor(Math.random() * 31) + 45;
+                votes[q.correctIdx] = correctVote;
+                let remain = 100 - correctVote;
+                let wrongs = [0,1,2,3].filter(i => i !== q.correctIdx);
+                votes[wrongs[0]] = Math.floor(Math.random() * (remain * 0.6)); remain -= votes[wrongs[0]];
+                votes[wrongs[1]] = Math.floor(Math.random() * remain); remain -= votes[wrongs[1]];
+                votes[wrongs[2]] = remain;
+                showHintBox(`👥 <b>Khán giả bình chọn:</b><br> <b>A:</b> ${votes[0]}% &nbsp;|&nbsp; <b>B:</b> ${votes[1]}% &nbsp;|&nbsp; <b>C:</b> ${votes[2]}% &nbsp;|&nbsp; <b>D:</b> ${votes[3]}%`);
+            }
+        } else {
+            if (type === 'call') showHintBox(`📞 <b>Người thân gợi ý:</b> ${hintSource}`);
+            else if (type === 'audience') showHintBox(`👥 <b>Khán giả gợi ý:</b> ${hintSource}`);
+            else showHintBox(`💡 <b>Gợi ý:</b> ${hintSource}`);
+        }
+    }
+
+    function showHintBox(content) {
+        const hintBox = document.getElementById('hint-box');
+        hintBox.innerHTML = content;
+        hintBox.classList.remove('hidden');
+    }
+
+    function initScratchCard() {
+        const canvas = document.getElementById('scratchCard');
+        if(!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        ctx.fillStyle = '#fce4ec';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.font = "20px Roboto";
+        ctx.fillStyle = "#e91e63";
+        ctx.textAlign = "center";
+        ctx.fillText("Cạo để xem điểm", canvas.width/2, canvas.height/2 + 5);
+
+        let isDrawing = false;
+        const scratch = (e) => {
+            if(!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+            const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.beginPath(); ctx.arc(x, y, 25, 0, Math.PI * 2); ctx.fill();
+        };
+        canvas.onmousedown = () => isDrawing = true;
+        window.onmouseup = () => isDrawing = false;
+        canvas.onmousemove = scratch;
+        canvas.ontouchstart = (e) => { isDrawing = true; scratch(e); };
+        canvas.ontouchmove = scratch;
+    }
+</script>
+</body>
+</html>
